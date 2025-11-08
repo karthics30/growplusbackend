@@ -88,6 +88,25 @@ export class UserEmailService {
           username = firstname;
         }
 
+
+        // ✅ Normalize country codes to always have '+'
+function normalizeCountryCode(code: string | null): string | null {
+  if (!code) return null;
+  let normalized = code.toString().trim();
+
+  // Remove all spaces and ensure digits only remain after '+'
+  normalized = normalized.replace(/\s+/g, '').replace(/^0+/, '');
+
+  // Add '+' prefix if missing
+  if (!normalized.startsWith('+')) {
+    normalized = '+' + normalized;
+  }
+
+  // Ensure valid format (e.g., +91)
+  return normalized;
+}
+
+
         const userEmailDto = {
           businessname: normalizedRow['businessname']?.toString().trim() || null,
           firstname,
@@ -95,10 +114,10 @@ export class UserEmailService {
           username,
           title: normalizedRow['title']?.toString().trim() || null,
           email: normalizedRow['email']?.toString().trim() || null,
-          countrycode: normalizedRow['countrycode']?.toString().trim() || null,
-          workphone: normalizedRow['workphone']?.toString().trim() || null,
-          mobilecountrycode:
-            normalizedRow['mobilecountrycode']?.toString().trim() || null,
+     countrycode: normalizeCountryCode(normalizedRow['countrycode']?.toString().trim() || null),
+workphone: normalizedRow['workphone']?.toString().trim() || null,
+mobilecountrycode: normalizeCountryCode(normalizedRow['mobilecountrycode']?.toString().trim() || null),
+
           mobile: normalizedRow['mobile']?.toString().trim() || null,
           vertical: normalizedRow['vertical']?.toString().trim() || null,
           company: normalizedRow['company']?.toString().trim() || null,
