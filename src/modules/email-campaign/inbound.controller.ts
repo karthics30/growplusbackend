@@ -31,29 +31,30 @@ export class InboundController {
     return { success: true, mapped: !!res, details: res };
   }
 
-    @Public()
- @Get('set-user/:id')
-  async setUserMail(@Param('id') id: number) {
-    console.log(id,'ididididid')
-    try {
-      await this.replyTracker.setUserMail(id);
+    // @Public()
+//  @Get('set-user/:id')
+//   async setUserMail(@Param('id') id: number) {
+//     console.log(id,'ididididid')
+//     try {
+//       await this.replyTracker.setUserMail(id);
  
-      return {
-        message: `✅ User credentials stored successfully for ID ${id}`,
-      };
-    } catch (error) {
-      throw new HttpException(
-        {
-          status: HttpStatus.BAD_REQUEST,
-          message: error || 'Failed to set user mail',
-        },
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-  }
+//       return {
+//         message: `✅ User credentials stored successfully for ID ${id}`,
+//       };
+//     } catch (error) {
+//       throw new HttpException(
+//         {
+//           status: HttpStatus.BAD_REQUEST,
+//           message: error || 'Failed to set user mail',
+//         },
+//         HttpStatus.BAD_REQUEST,
+//       );
+//     }
+//   }
 
   // Run every 2 minutes at second 0 (cron format with seconds)
-  @Cron('0 */2 * * * *') // every 2 minutes
+ @Cron('*/5 * * * * *')
+  // @Cron('*/25 * * * * *') // every 2 minutes
   async run() {
     try {
       const saved = await this.replyTracker.checkReplies();

@@ -29,5 +29,10 @@ export class ReplyEntity {
   bodyHtml?: string;
 
   @CreateDateColumn({ name: 'received_at' })
-  receivedAt: Date;
+  receivedAt?: Date;
+  @Column({ type: 'int', nullable: true })
+  campaignId?: number;
+  @Column({type: 'varchar', nullable: true})
+  trackingToken?: string;
+
 }

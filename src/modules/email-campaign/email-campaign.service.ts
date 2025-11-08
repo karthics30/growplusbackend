@@ -197,7 +197,7 @@ export class EmailCampaignService {
       templateName?: string;
       templateData?: { [k: string]: any };
     },
-    campaignId?: number, // ✅ add optional campaignId
+    campaignId?: number, // optional campaignId
     id?: number,
   ) {
     const { to, subject, text, templateName, templateData } = options;
@@ -209,16 +209,11 @@ export class EmailCampaignService {
     let finalSubject = subject || 'Notification from HRMS';
     let finalHtml = '';
     let mappedAttachments: any[] | undefined = undefined;
-    console.log(templateName, "templateNametemplateNametemplateName");
 
     // ✅ Load template if present
     if (templateName) {
       const template = await this.getTemplate(templateName);
-      console.log(template, "template");
-
-      if (!template) {
-        throw new BadRequestException('Template not found: ' + templateName);
-      }
+      if (!template) throw new BadRequestException('Template not found: ' + templateName);
 
       finalSubject = template.subject || finalSubject;
 
@@ -228,6 +223,7 @@ export class EmailCampaignService {
         return v == null ? '' : String(v);
       });
 
+      // Attachments if present
       if ((template as any).attachments && Array.isArray((template as any).attachments)) {
         mappedAttachments = (template as any).attachments.map((a: any) => ({
           filename: a.originalName || a.filename,
@@ -239,75 +235,34 @@ export class EmailCampaignService {
       finalHtml = `<div style="font-family: Arial; line-height:1.6">${text}</div>`;
     }
 
-    //const pixelHtml = `<img src="https://9gfwq1h7-3000.inc1.devtunnels.ms/api/tracking/open/${token}" width="1" height="1" style="display:none" alt=""/>`;
+    // ✅ Prepare to send emails
+    const recipients = Array.isArray(to) ? to : [to];
+    const results: { to: string; status: string; error?: string }[] = [];
 
-    // ✅ Send to multiple recipients (individualized)
-    if (Array.isArray(to) && to.length > 1) {
-      const results: { to: string; status: string; error?: string }[] = [];
-      for (const recipientEmail of to) {
-        const token = uuidv4();
-        const baseUrl = (process.env.TRACKING_BASE_URL || '').replace(/\/$/, '');
-        const pixelHtml = `<img src="${baseUrl}/tracking/open/${token}?t=${Date.now()}" width="1" height="1" style="display:none" alt=""/>`;
-        const htmlWithPixel = finalHtml + pixelHtml;
-
-        try {
-          const info = await this.mailService.sendMail(recipientEmail, finalSubject, '', htmlWithPixel, undefined, undefined, mappedAttachments);
-          const messageId = info?.messageId || null;
-
-          // log success for this recipient with tracking metadata
-          try {
-            await this.logRepo.save({
-              recipient: recipientEmail,
-              status: 'SENT',
-              templateName: templateName || null,
-              subject: finalSubject,
-              trackingToken: token,
-              messageId,
-              campaign: campaignId ? { id: campaignId } : null,
-            });
-          } catch (logErr) {
-            // eslint-disable-next-line no-console
-            console.error('Failed to write send log for', recipientEmail, logErr);
-          }
-          results.push({ to: recipientEmail, status: 'SENT' });
-        } catch (err) {
-          const msg = String((err as any)?.message || err);
-          try {
-            await this.logRepo.save({
-              recipient: recipientEmail,
-              status: 'FAILED',
-              templateName: templateName || null,
-              subject: finalSubject,
-              trackingToken: token,
-              error: msg,
-            });
-          } catch (logErr) {
-            // eslint-disable-next-line no-console
-            console.error('Failed to write send log after failure for', recipientEmail, logErr);
-          }
-          results.push({ to: recipientEmail, status: 'FAILED', error: msg });
-        }
-      }
-
-      return { message: `Processed ${results.length} recipients`, results };
-    }
-
-    // ✅ Single recipient
-    const recipient = Array.isArray(to) ? to[0] : to;
-
-    try {
+    for (const recipient of recipients) {
       const token = uuidv4();
       const baseUrl = (process.env.TRACKING_BASE_URL || process.env.PUBLIC_URL || 'http://localhost:3000').replace(/\/$/, '');
-      const pixelHtml = `<img src="${process.env.TRACKING_BASE_URL || 'https://ttipl-uat.com/growplus-backend/api'}/tracking/open/${token}" width="1" height="1" style="display:none" alt=""/>`;
-      const htmlWithPixel = finalHtml + pixelHtml;
-      console.log("htmlWithPixelhtmlWithPixel", htmlWithPixel);
 
+      // Include tracking pixel, token, and campaignId in the email
+      const pixelHtml = `<img src="${baseUrl}/tracking/open/${token}?t=${Date.now()}" width="1" height="1" style="display:none" alt=""/>`;
+      const hiddenFields = `<div style="display:none">ReplyToken: ${token}</div><div style="display:none">CampaignID: ${campaignId || ''}</div></div>`;
+      const htmlWithTracking = finalHtml + pixelHtml + hiddenFields;
 
-      const info = await this.mailService.sendMail(recipient, finalSubject, '', htmlWithPixel, undefined, undefined, mappedAttachments);
-      const messageId = info?.messageId || null;
-
-      // persist success log with tracking data
       try {
+        // Send the email via your mailService
+        const info = await this.mailService.sendMail(
+          recipient,
+          finalSubject,
+          '', // plain text
+          htmlWithTracking,
+          undefined,
+          undefined,
+          mappedAttachments,
+        );
+
+        const messageId = info?.messageId || null;
+
+        // Persist success log with tracking data
         await this.logRepo.save({
           recipient,
           status: 'SENT',
@@ -317,26 +272,31 @@ export class EmailCampaignService {
           messageId,
           campaign: campaignId ? { id: campaignId } : null,
         });
-      } catch (logErr) {
-        // eslint-disable-next-line no-console
-        console.error('Failed to write send log:', logErr);
+
+        results.push({ to: recipient, status: 'SENT' });
+      } catch (err) {
+        const msg = String((err as any)?.message || err);
+        try {
+          await this.logRepo.save({
+            recipient,
+            status: 'FAILED',
+            templateName: templateName || null,
+            subject: finalSubject,
+            trackingToken: token,
+            error: msg,
+            campaign: campaignId ? { id: campaignId } : null,
+          });
+        } catch (logErr) {
+          console.error('Failed to write send log after failure for', recipient, logErr);
+        }
+
+        results.push({ to: recipient, status: 'FAILED', error: msg });
       }
-
-      return { message: 'Email queued/sent' };
-    } catch (err) {
-      await this.logRepo.save({
-        recipient,
-        status: 'FAILED',
-        templateName,
-        subject: finalSubject,
-        trackingToken: uuidv4(),
-        error: String((err as any)?.message || err),
-        campaign: campaignId ? { id: campaignId } : null,
-      });
-
-      throw new BadRequestException('Failed to send campaign email: ' + err);
     }
+
+    return { message: `Processed ${results.length} recipients`, results };
   }
+
 
   // ✅ Find campaign by ID (used in controller send)
   async findCampaignById(id: number): Promise<CreateCampaignEntity> {
@@ -555,12 +515,12 @@ export class EmailCampaignService {
   }
 
 async getCampaignLogStats(campaignId: number) {
-  // --- Step 1: Fetch logs for this campaign
+  // Step 1: Fetch logs for this campaign
   const logs = await this.logRepo.find({
     where: { campaign: { id: campaignId } },
     relations: ['campaign'],
   });
-
+ 
   if (!logs.length) {
     return {
       campaignId,
@@ -570,59 +530,40 @@ async getCampaignLogStats(campaignId: number) {
       replyCount: 0,
     };
   }
-
-  // --- Helper to extract clean email
-  const extractEmail = (str?: string) => {
-    if (!str) return '';
-    const match = str.match(/<([^>]+)>/); // extract text inside <>
-    if (match) return match[1].trim().toLowerCase();
-    return str.replace(/["<>]/g, '').trim().toLowerCase();
-  };
-
-  // --- Step 2: Extract recipient emails for this campaign
-  const recipientEmails = [...new Set(logs.map((log) => extractEmail(log.recipient)))];
-
-  // --- Step 3: Fetch all replies (for all campaigns)
-  const allReplies = await this.getfetchrepliesRepo.find();
-
-  // --- Step 4: Match replies where reply.from matches campaign recipient
-  const matchedReplies = allReplies.filter((reply) => {
-    const fromEmail = extractEmail(reply.from);
-    return recipientEmails.includes(fromEmail);
-  });
-
-  // --- Step 5: Cross-campaign email check
-  // Find if same reply email is used across multiple campaigns
-  const allLogs = await this.logRepo.find({ relations: ['campaign'] });
-  const allRecipientMap = allLogs.reduce<Record<string, Set<number>>>((acc, log) => {
-    const email = extractEmail(log.recipient);
-    if (!acc[email]) acc[email] = new Set();
-    acc[email].add(log.campaignId);
-    return acc;
-  }, {});
-
-  const duplicateEmails = Object.entries(allRecipientMap)
-    .filter(([_, campaigns]) => campaigns.size > 1)
-    .map(([email, campaigns]) => ({ email, campaigns: Array.from(campaigns) }));
-
-  if (duplicateEmails.length > 0) {
-    console.log('⚠️  Duplicate reply emails found across campaigns:');
-    duplicateEmails.forEach((d) => {
-      console.log(`   • ${d.email} found in campaigns [${d.campaigns.join(', ')}]`);
-    });
+ 
+  // Step 2: Collect all tracking tokens for this campaign
+  const campaignTokens = logs
+    .map((log) => log.trackingToken)
+    .filter((token): token is string => !!token); // remove nulls
+ 
+  if (!campaignTokens.length) {
+    return {
+      campaignId,
+      sentCount: logs.filter((log) => log.status === 'SENT').length,
+      failedCount: logs.filter((log) => log.status === 'FAILED').length,
+      openCount: logs.filter((log) => log.openCount > 0).length,
+      replyCount: 0,
+    };
   }
-
-  // --- Step 6: Basic stats
+ 
+  // Step 3: Fetch replies with matching tracking tokens
+  const matchedReplies = await this.replyRepo
+    .createQueryBuilder('reply')
+    .where('reply.trackingToken IN (:...tokens)', { tokens: campaignTokens })
+    .getMany();
+ 
+  // Step 4: Count stats
   const sentCount = logs.filter((log) => log.status === 'SENT').length;
   const failedCount = logs.filter((log) => log.status === 'FAILED').length;
   const openCount = logs.filter((log) => log.openCount > 0).length;
-
+  const replyCount = matchedReplies.length;
+ 
   return {
     campaignId,
     sentCount,
     failedCount,
     openCount,
-    replyCount: matchedReplies.length,
+    replyCount,
   };
 }
 
