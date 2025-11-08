@@ -1,0 +1,47 @@
+{
+	"info": {
+		"_postman_id": "e68a5ada-8bd4-4dc1-b882-72f2357cebb4",
+		"name": "ELiNA-UAT Copy",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "31596396"
+	},
+	"item": [
+		{
+			"name": "New Inquires",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n  \"first_Name\": \"Test\",\r\n  \"last_Name\": \"User\",\r\n  \"email\": \"johndoe1@example.com\",\r\n  \"phonenumber\": \"+1234567891\",\r\n  \"comments\": \"I would like to get more information.\",\r\n  \"user_type\": \"Other\",\r\n  \"other_user_type\": \"I am a volunteer\"\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://fia-uganda-edrms.com:60162/api/newinquires/storedata",
+					"protocol": "http",
+					"host": [
+						"fia-uganda-edrms",
+						"com"
+					],
+					"port": "60162",
+					"path": [
+						"api",
+						"newinquires",
+						"storedata"
+					]
+				}
+			},
+			"response": []
+		}
+	],
+	"variable": [
+		{
+			"key": "elina_uat",
+			"value": "ttipl-uat.com:60162"
+		}
+	]
+}

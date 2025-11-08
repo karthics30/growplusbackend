@@ -1,0 +1,20 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { KraController } from './kra.controller';
+import { KraService } from './kra.service';
+
+describe('KraController', () => {
+  let controller: KraController;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [KraController],
+      providers: [KraService],
+    }).compile();
+
+    controller = module.get<KraController>(KraController);
+  });
+
+  it('should be defined', () => {
+    expect(controller).toBeDefined();
+  });
+});

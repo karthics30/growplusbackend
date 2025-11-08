@@ -1,0 +1,48 @@
+export const configData: Record<string, any> = {
+  development: {
+    type: 'postgres',
+    host: 'localhost',
+    port: 5432,
+    username: 'root',
+    password: 'root@123',
+    database: 'test-infra-db',
+    entities: ['dist/**/*.entity.js'],
+    migrations: ['dist/db/migration/*.js'],
+    synchronize: true,
+    logging: true,
+  },
+  production: {
+    type: 'mysql',
+    host: 'prod-db-host',
+    port: 3306,
+    username: 'prod-username',
+    password: 'prod-password',
+    database: 'prod-database',
+    entities: ['dist/**/*.entity{.ts,.js}'],
+    synchronize: false,
+    logging: false,
+  },
+  local: {
+    type: 'postgres',
+    host: 'localhost',
+    port: 5432,
+    username: 'sa',
+    password: 'sa1234',
+    database: 'grow_plus',
+    entities: ['dist/**/*.entity.js'],
+    migrations: ['src/db/migrations/*{.ts,.js}'],
+    cli: {
+      migrationsDir: 'src/db/migrations',
+    },
+
+    synchronize: true,
+    logging: ['error'],
+  },
+  mail: {
+    MAIL_HOST: 'smtp.gmail.com',
+    MAIL_PORT: 587,
+    MAIL_USER: 'sales@myshrara.com',
+    MAIL_PASS: 'nhnj trdr xhdd gyel',
+    MAIL_FROM: 'Sales | SHRARA <sales@myshrara.com>',
+  },
+};
